@@ -10,8 +10,11 @@ import CreateCoursePage from "./lecturer/CreateCourse";
 import CoursePage from "./lecturer/CoursePage";
 import StudentDashboard from "./student/StudentDashBoard";
 import JoinCoursePage from "./student/JoinCoursePage";
-import ProfilePage from "./Profile";
+import ProfilePage from "./student/Profile";
+import AttendPage from "./student/AttendPage";
+import LiveSessionPage from "./lecturer/LiveSessionPage";
 import "./App.css";
+import ScanPage from "./student/ScanPage";
 
 // Temporary stand-in for screens that aren't built yet.
 // Replace each usage with the real page as you build it.
@@ -49,7 +52,7 @@ export default function App() {
             <Route path="/lecturer/courses/:courseId" element={<CoursePage />} />
             <Route
               path="/lecturer/courses/:courseId/sessions/:sessionId"
-              element={<Placeholder title="Live session" />}
+              element={<LiveSessionPage />}
             />
           </Route>
 
@@ -58,8 +61,9 @@ export default function App() {
             <Route path="/student" element={<StudentDashboard />} />
             <Route path="/student/join" element={<JoinCoursePage />} />
             <Route path="/student/profile" element={<ProfilePage />} />
+             <Route path="/student/scan" element={<ScanPage />} />
             {/* The QR code opens this URL, e.g. /attend?token=... */}
-            <Route path="/attend" element={<Placeholder title="Mark attendance" />} />
+            <Route path="/attend" element={<AttendPage />} />
           </Route>
 
           <Route path="*" element={<Placeholder title="Page not found" />} />

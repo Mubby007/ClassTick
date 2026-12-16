@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { supabase } from "./lib/supabase";
-import { useAuth } from "./AuthContent";
-import AppHeader from "./AppHeader";
-import TextField from "./auth/TextField";
+import { supabase } from "../lib/supabase";
+import { useAuth } from "../AuthContent";
+import AppHeader from "../AppHeader";
+import TextField from "../auth/TextField";
 
 type Status = "loading" | "ready" | "error";
 

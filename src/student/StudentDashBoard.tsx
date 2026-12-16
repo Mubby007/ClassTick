@@ -17,6 +17,10 @@ const primaryLink =
   "transition-colors hover:bg-[#094C47] focus-visible:outline-none focus-visible:ring-2 " +
   "focus-visible:ring-[#0B5F58] focus-visible:ring-offset-2";
 
+const secondaryLink =
+  "inline-flex h-12 items-center justify-center rounded-xl border-[1.5px] border-[#0B5F58] bg-white px-5 text-base font-semibold " +
+  "text-[#0B5F58] hover:bg-[#F3F6F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5F58] focus-visible:ring-offset-2";
+
 const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(iso));
 
@@ -59,11 +63,17 @@ export default function StudentDashboard() {
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-[28px] font-bold text-gray-900">My courses</h1>
           {status === "ready" && items.length > 0 && (
-            <Link to="/student/join" className={primaryLink}>
+            <Link to="/student/join" className={secondaryLink}>
               Join a course
             </Link>
           )}
         </div>
+
+        {status === "ready" && items.length > 0 && (
+          <Link to="/student/scan" className={`${primaryLink} mt-5 w-full`}>
+            Mark attendance
+          </Link>
+        )}
 
         {matricMissing && (
           <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-amber-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
