@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../lib/supabase";
-import AppHeader from "../AppHeader";
+import { ATTENDANCE_THRESHOLD } from "../constants/constant";
 import { useAuth } from "../AuthContent";
+import AppHeader from "../AppHeader";
 
 interface EnrolledCourse {
   id: string;
   enrolled_at: string;
   courses: { id: string; course_title: string; course_code: string } | null;
+}
+
+interface SummaryRow {
+  course_id: string;
+  sessions_held: number;
+  sessions_attended: number;
 }
 
 type Status = "loading" | "ready" | "error";
@@ -25,29 +32,37 @@ const formatDate = (iso: string) =>
   new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(new Date(iso));
 
 export default function StudentDashboard() {
-  const [items, setItems] = useState<EnrolledCourse[]>([]);
   const { session } = useAuth();
   const userId = session?.user.id;
   const [matricMissing, setMatricMissing] = useState(false);
+  const [items, setItems] = useState<EnrolledCourse[]>([]);
+  const [summary, setSummary] = useState<Record<string, { held: number; attended: number }>>({});
   const [status, setStatus] = useState<Status>("loading");
 
   const load = useCallback(async () => {
     setStatus("loading");
-    const [enrol, profile] = await Promise.all([
+    const [enrol, profile, summ] = await Promise.all([
       supabase
         .from("enrollments")
         .select("id, enrolled_at, courses(id, course_title, course_code)")
         .order("enrolled_at", { ascending: false }),
       supabase.from("profiles").select("student_id").eq("id", userId ?? "").maybeSingle(),
+      supabase.rpc("my_attendance_summary"),
     ]);
-    const { data, error } = enrol;
-    setMatricMissing(!profile.error && !profile.data?.student_id);
 
-    if (error) {
+    if (enrol.error) {
       setStatus("error");
       return;
     }
-    setItems((data ?? []) as unknown as EnrolledCourse[]);
+    setMatricMissing(!profile.error && !profile.data?.student_id);
+
+    // If the percentage function isn't installed yet, still show the courses.
+    const map: Record<string, { held: number; attended: number }> = {};
+    for (const r of (summ.data ?? []) as SummaryRow[]) {
+      map[r.course_id] = { held: Number(r.sessions_held), attended: Number(r.sessions_attended) };
+    }
+    setSummary(map);
+    setItems((enrol.data ?? []) as unknown as EnrolledCourse[]);
     setStatus("ready");
   }, [userId]);
 
@@ -90,16 +105,14 @@ export default function StudentDashboard() {
           {status === "loading" && (
             <div role="status" aria-label="Loading courses" className="flex flex-col gap-3.5">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-[92px] animate-pulse rounded-2xl border border-gray-200 bg-white" />
+                <div key={i} className="h-[120px] animate-pulse rounded-2xl border border-gray-200 bg-white" />
               ))}
             </div>
           )}
 
           {status === "error" && (
             <div role="alert" className="flex flex-col items-center gap-4 rounded-2xl bg-white px-6 py-16 text-center">
-              <p className="text-base text-gray-700">
-                Couldn't load your courses. Check your data and try again.
-              </p>
+              <p className="text-base text-gray-700">Couldn't load your courses. Check your data and try again.</p>
               <button
                 type="button"
                 onClick={() => void load()}
@@ -131,7 +144,7 @@ export default function StudentDashboard() {
               <p className="max-w-sm text-base text-gray-600">
                 Enter the join code from your lecturer to see your courses and attendance.
               </p>
-              <Link to="/student/join" className={`${primaryLink} mt-2 h-[52px] w-full max-w-xs`}>
+              <Link to="/student/join" className={`${primaryLink} mt-2 w-full max-w-xs`}>
                 Join a course
               </Link>
             </div>
@@ -139,22 +152,69 @@ export default function StudentDashboard() {
 
           {status === "ready" && items.length > 0 && (
             <ul className="flex flex-col gap-3.5">
-              {items.map((item) =>
-                item.courses ? (
-                  <li
-                    key={item.id}
-                    className="rounded-2xl border border-gray-200 bg-white p-5"
-                  >
-                    <div className="text-base font-semibold text-gray-900">
-                      {item.courses.course_code}
-                    </div>
-                    <div className="text-[15px] text-gray-600">{item.courses.course_title}</div>
-                    <div className="mt-3 text-sm text-gray-600">
-                      Joined {formatDate(item.enrolled_at)}
-                    </div>
+              {items.map((item) => {
+                const c = item.courses;
+                if (!c) return null;
+                const stat = summary[c.id];
+                const hasData = stat && stat.held > 0;
+                const pct = hasData ? Math.round((stat.attended / stat.held) * 100) : 0;
+                const ok = pct >= ATTENDANCE_THRESHOLD;
+                return (
+                  <li key={item.id}>
+                    <Link
+                      to={`/student/courses/${c.id}`}
+                      className="block rounded-2xl border border-gray-200 bg-white p-5 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B5F58]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-base font-semibold text-gray-900">{c.course_code}</div>
+                          <div className="text-[15px] text-gray-600">{c.course_title}</div>
+                        </div>
+                        {hasData && (
+                          <div className={"text-[28px] font-bold " + (ok ? "text-[#0B5F58]" : "text-amber-800")}>
+                            {pct}%
+                          </div>
+                        )}
+                      </div>
+
+                      {hasData ? (
+                        <>
+                          <div
+                            className="mt-3 h-2 rounded bg-gray-200"
+                            role="progressbar"
+                            aria-valuenow={pct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-label={`${c.course_code} attendance`}
+                          >
+                            <div
+                              className={"h-2 rounded " + (ok ? "bg-[#0B5F58]" : "bg-amber-700")}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                            <span
+                              className={
+                                "rounded-full px-2.5 py-1 text-sm font-semibold " +
+                                (ok ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900")
+                              }
+                            >
+                              {ok ? "On track" : `Below ${ATTENDANCE_THRESHOLD}%`}
+                            </span>
+                            <span className="text-sm text-gray-600">
+                              Attended {stat.attended} of {stat.held} classes
+                            </span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="mt-3 text-sm text-gray-600">
+                          No classes recorded yet · Joined {formatDate(item.enrolled_at)}
+                        </div>
+                      )}
+                    </Link>
                   </li>
-                ) : null
-              )}
+                );
+              })}
             </ul>
           )}
         </div>
